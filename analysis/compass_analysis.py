@@ -172,6 +172,8 @@ def est_best(samples, seconds=4):
     return min(win, key=lambda s: s["headingAccuracy"])["bearing"]
 
 
+AIM_WINDOWS = (1, 2, 3, 5, 8)
+
 ESTIMATORS = {
     "E0_instant": est_instant,
     "E1_moyenne": est_mean,
@@ -217,7 +219,10 @@ def elevation_deg(samples):
 def analyse(trials):
     rows = []
     for tr in trials:
-        samples = tr.get("samples", [])
+        all_samples = tr.get("samples", [])
+        # Depuis la v0.3, chaque échantillon porte sa phase : on n'analyse que la visée
+        # immobile ("aim"). Les anciens fichiers sans phase sont pris en entier.
+        samples = [s for s in all_samples if s.get("phase") in (None, "aim")]
         if not samples:
             continue
         ref = reference_azimuth(tr)
@@ -225,7 +230,10 @@ def analyse(trials):
                "elevation": elevation_deg(samples),
                "acc_final": est_best_accuracy(samples),
                "spread": circ_std([s["bearing"] for s in tail(samples, 2) if usable(s)]),
-               "n": len(samples), "errors": {}}
+               "n": len(samples), "errors": {}, "windows": {}}
+        for w in AIM_WINDOWS:
+            est = est_mean(samples, w)
+            row["windows"][w] = abs(circ_diff(est, ref)) if (est is not None and ref is not None) else None
         for name, fn in ESTIMATORS.items():
             est = fn(samples)
             row["errors"][name] = abs(circ_diff(est, ref)) if (est is not None and ref is not None) else None
@@ -282,7 +290,14 @@ def report(rows):
     else:
         print("  pas assez de points avec référence connue.")
 
-    # 4) Effet de l'élévation
+    # 4) Durée de visée immobile utile (remplace les anciens essais « fixe 1 s / 3 s »)
+    print("\nDurée de la fenêtre de visée (moyenne sur les N dernières secondes immobiles)")
+    for w in AIM_WINDOWS:
+        errs = [r["windows"][w] for r in rows if r["windows"].get(w) is not None]
+        if errs:
+            print(f"  {w} s : erreur médiane {statistics.median(errs):5.2f}°  (n={len(errs)})")
+
+    # 5) Effet de l'élévation
     print("\nEffet de l'élévation de la visée")
     low = [r["errors"][best_est] for r in rows
            if r["errors"][best_est] is not None and (r["elevation"] or 0) <= 20]

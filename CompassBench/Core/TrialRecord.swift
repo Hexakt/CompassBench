@@ -13,6 +13,7 @@ public struct Sample: Codable, Sendable {
     public let gravityZ: Double
     public let rotationRate: Double       // norme vitesse de rotation, rad/s
     public let magneticFieldAccuracy: Int // CMMagneticFieldCalibrationAccuracy.rawValue
+    public let phase: String?             // Motion.rawValue de la phase en cours
 }
 
 /// Une position WGS84.

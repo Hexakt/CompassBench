@@ -20,14 +20,7 @@ struct BenchView: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            if let c = model.countdown {
-                Text("\(c)")
-                    .font(.system(size: 72, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .shadow(radius: 6)
-                    .offset(y: -130)
-                    .allowsHitTesting(false)
-            }
+            MotionGuide(model: model)
         }
         .environment(\.colorScheme, .dark)
         .onAppear {
@@ -54,7 +47,20 @@ private struct TopPanel: View {
                 let (gesture, index) = next
                 Text("Essai \(model.position + 1)/\(model.plan.count) · \(gesture.rawValue) n°\(index) · \(gesture.title)")
                     .font(.subheadline.bold())
-                Text(gesture.instruction).font(.footnote)
+                if let phase = model.currentPhase {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(phase.motion.title.uppercased())
+                            .font(.headline)
+                            .foregroundStyle(PhaseBar.color(phase.motion))
+                        Spacer()
+                        Text("\(Int(model.phaseRemaining.rounded(.up))) s")
+                            .font(.title2.bold()).monospacedDigit()
+                    }
+                    Text(phase.motion.instruction).font(.footnote)
+                } else {
+                    Text("Appuyez sur « Lancer l'essai » : chaque phase est annoncée par un bip et une vibration.")
+                        .font(.footnote)
+                }
             } else {
                 Text("Batterie terminée. Exportez les données (⚙︎).").font(.subheadline.bold())
             }
@@ -138,10 +144,8 @@ private struct BottomPanel: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            if model.running && model.countdown == nil {
-                ProgressView(value: model.progress)
-                    .tint(.white)
-                Text("Enregistrement… gardez le réticule sur la cible.").font(.caption)
+            if let gesture = model.current?.0 {
+                PhaseBar(phases: gesture.phases, elapsed: model.elapsed)
             }
             if !model.message.isEmpty {
                 Text(model.message).font(.caption)
@@ -248,6 +252,121 @@ private struct SettingsSheet: View {
                 }
             }
         }
+    }
+}
+#endif
+
+#if canImport(SwiftUI) && canImport(UIKit)
+extension BenchModel {
+    /// Phase en cours de l'essai, nil hors essai.
+    var currentPhase: Phase? {
+        guard let i = phaseIndex, let gesture = current?.0, i < gesture.phases.count else { return nil }
+        return gesture.phases[i]
+    }
+}
+
+/// Barre d'avancement découpée par phases : chaque segment a la largeur de sa durée,
+/// sa couleur indique s'il faut bouger (orange) ou rester immobile (vert).
+struct PhaseBar: View {
+    let phases: [Phase]
+    let elapsed: Double
+
+    static func color(_ motion: Motion) -> Color {
+        if motion == .aim { return .green }
+        if motion == .start { return .gray }
+        return .orange
+    }
+
+    var body: some View {
+        let total = max(0.001, phases.reduce(0) { $0 + $1.duration })
+        let gap: CGFloat = 2
+        GeometryReader { geo in
+            let usable = max(0, geo.size.width - gap * CGFloat(max(0, phases.count - 1)))
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: gap) {
+                    ForEach(Array(phases.enumerated()), id: \.offset) { i, phase in
+                        let begin = phases.prefix(i).reduce(0) { $0 + $1.duration }
+                        let fill = min(1, max(0, (elapsed - begin) / phase.duration))
+                        let width = usable * CGFloat(phase.duration / total)
+                        ZStack(alignment: .leading) {
+                            Rectangle().fill(Self.color(phase.motion).opacity(0.3))
+                            Rectangle().fill(Self.color(phase.motion)).frame(width: width * CGFloat(fill))
+                        }
+                        .frame(width: width, height: 10)
+                        .clipShape(RoundedRectangle(cornerRadius: 3))
+                    }
+                }
+                HStack(spacing: gap) {
+                    ForEach(Array(phases.enumerated()), id: \.offset) { _, phase in
+                        Text("\(phase.motion.shortTitle) \(Int(phase.duration)) s")
+                            .font(.caption2)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .frame(width: usable * CGFloat(phase.duration / total), alignment: .leading)
+                    }
+                }
+            }
+        }
+        .frame(height: 28)
+    }
+}
+
+/// Guide visuel du mouvement, au centre de l'écran de visée.
+/// Cercles : un point tourne dans le sens haut, droite, bas, gauche, au rythme demandé.
+/// Huit : le point parcourt un huit couché. Les autres phases affichent une icône.
+struct MotionGuide: View {
+    @ObservedObject var model: BenchModel
+
+    var body: some View {
+        if model.running, let motion = model.currentPhase?.motion {
+            Group {
+                if let period = motion.guidePeriod {
+                    TimelineView(.animation) { context in
+                        let t = context.date.timeIntervalSinceReferenceDate
+                        let point = Self.position(motion: motion, angle: 2 * Double.pi * t / period)
+                        ZStack {
+                            Self.track(motion: motion)
+                                .stroke(Color.yellow.opacity(0.5), style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+                            Circle()
+                                .fill(Color.yellow)
+                                .frame(width: 22, height: 22)
+                                .shadow(radius: 3)
+                                .offset(x: point.x, y: point.y)
+                        }
+                        .frame(width: 220, height: 220)
+                    }
+                } else if motion == .aim {
+                    Circle().stroke(Color.green, lineWidth: 3).frame(width: 150, height: 150)
+                } else {
+                    VStack(spacing: 8) {
+                        Image(systemName: motion == .ground ? "arrow.down.circle.fill" : "figure.stand")
+                            .font(.system(size: 64))
+                        Text(motion.title).font(.headline)
+                    }
+                    .foregroundStyle(.white)
+                    .shadow(radius: 4)
+                    .offset(y: -150)
+                }
+            }
+            .allowsHitTesting(false)
+        }
+    }
+
+    /// Position du point guide, relative au centre (y vers le bas à l'écran).
+    static func position(motion: Motion, angle a: Double) -> CGPoint {
+        if motion == .figure8 { return CGPoint(x: 90 * sin(a), y: 45 * sin(2 * a)) }
+        return CGPoint(x: 70 * sin(a), y: -70 * cos(a))   // départ en haut, sens horaire
+    }
+
+    static func track(motion: Motion) -> Path {
+        var path = Path()
+        let center = CGPoint(x: 110, y: 110)
+        for k in 0...120 {
+            let p = position(motion: motion, angle: 2 * Double.pi * Double(k) / 120)
+            let q = CGPoint(x: center.x + p.x, y: center.y + p.y)
+            if k == 0 { path.move(to: q) } else { path.addLine(to: q) }
+        }
+        return path
     }
 }
 #endif

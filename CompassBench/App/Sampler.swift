@@ -22,6 +22,8 @@ public final class Sampler: NSObject, ObservableObject, @preconcurrency CLLocati
     private var trialStart: TimeInterval = 0
     private var buffer: [Sample] = []
     private let minInterval = 0.05
+    /// Phase en cours, posée par le déroulé de l'essai et recopiée dans chaque échantillon.
+    public var phase: String?
 
     public override init() {
         super.init()
@@ -93,7 +95,8 @@ public final class Sampler: NSObject, ObservableObject, @preconcurrency CLLocati
             elevation: elev,
             gravityZ: m.gravity.z,
             rotationRate: rate,
-            magneticFieldAccuracy: Int(m.magneticField.accuracy.rawValue)))
+            magneticFieldAccuracy: Int(m.magneticField.accuracy.rawValue),
+            phase: phase))
     }
 
     public func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {

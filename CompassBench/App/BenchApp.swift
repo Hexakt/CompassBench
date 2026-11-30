@@ -1,6 +1,8 @@
 #if canImport(SwiftUI)
-import SwiftUI
+import AudioToolbox
 import CoreLocation
+import SwiftUI
+import UIKit
 
 @main
 struct CompassBenchApp: App {
@@ -25,9 +27,11 @@ final class BenchModel: ObservableObject {
     @Published var targetLonText = String(ReferencePoint.lon)
     @Published var manualAzimuthText = ""
     @Published var note = ""
-    @Published var countdown: Int?
     @Published var running = false
     @Published var progress = 0.0          // avancement de l'essai en cours, 0...1
+    @Published var elapsed = 0.0           // secondes écoulées dans l'essai
+    @Published var phaseIndex: Int?        // phase en cours, nil hors essai
+    @Published var phaseRemaining = 0.0    // secondes restantes dans la phase
     @Published var message = ""
 
     let sampler = Sampler()
@@ -35,7 +39,7 @@ final class BenchModel: ObservableObject {
 
     private var fileURL: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("compassbench-trials.json")
+            .appendingPathComponent("compassbench-trials-v2.json")  // v2 : nouvelle batterie à phases
     }
 
     init() { load(); sampler.start() }
@@ -91,20 +95,29 @@ final class BenchModel: ObservableObject {
         let (gesture, index) = next
         running = true
         progress = 0
+        elapsed = 0
         message = ""
         Task {
-            for n in stride(from: 3, through: 1, by: -1) {
-                countdown = n
-                try? await Task.sleep(nanoseconds: 1_000_000_000)
-            }
-            countdown = nil
+            // Pas de compte à rebours : la phase de départ sert d'amorce, et elle est enregistrée.
             sampler.beginTrial()
             let started = Date()
-            let steps = Int(gesture.duration * 10)
-            for step in 1...steps {
-                try? await Task.sleep(nanoseconds: 100_000_000)
-                progress = Double(step) / Double(steps)
+            let total = gesture.duration
+            let tick = 0.1
+            for (i, phase) in gesture.phases.enumerated() {
+                phaseIndex = i
+                sampler.phase = phase.motion.rawValue
+                Cue.phaseChanged(to: phase.motion)
+                let phaseStart = elapsed
+                while elapsed - phaseStart < phase.duration - 1e-6 {
+                    try? await Task.sleep(nanoseconds: UInt64(tick * 1_000_000_000))
+                    elapsed = min(total, elapsed + tick)
+                    phaseRemaining = max(0, phase.duration - (elapsed - phaseStart))
+                    progress = elapsed / total
+                }
             }
+            Cue.finished()
+            sampler.phase = nil
+            phaseIndex = nil
             let samples = sampler.endTrial()
             let loc = sampler.location
             let observer = loc.map { GeoPoint(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude,
@@ -121,6 +134,7 @@ final class BenchModel: ObservableObject {
             note = ""
             running = false
             progress = 0
+            elapsed = 0
             message = "Essai enregistré (\(samples.count) mesures)."
         }
     }
@@ -153,5 +167,22 @@ final class BenchModel: ObservableObject {
         position = min(trials.count, plan.count)
     }
     var exportURL: URL { fileURL }
+}
+#endif
+
+#if canImport(UIKit)
+/// Signal sonore et vibration à chaque changement de phase : pendant la position de
+/// départ, l'écran est contre la cuisse, l'opérateur doit pouvoir enchaîner sans regarder.
+@MainActor
+enum Cue {
+    static func phaseChanged(to motion: Motion) {
+        let style: UIImpactFeedbackGenerator.FeedbackStyle = motion == .aim ? .heavy : .medium
+        UIImpactFeedbackGenerator(style: style).impactOccurred()
+        AudioServicesPlaySystemSound(motion == .aim ? 1113 : 1104)
+    }
+    static func finished() {
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        AudioServicesPlaySystemSound(1114)
+    }
 }
 #endif
