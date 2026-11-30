@@ -11,6 +11,7 @@ public final class Sampler: NSObject, ObservableObject, @preconcurrency CLLocati
     @Published public var liveAccuracy: Double?
     @Published public var liveBearing: Double?
     @Published public var liveElevation: Double?
+    @Published public var liveRotation: Double?   // rad/s, pour l'indicateur de stabilité
     @Published public var location: CLLocation?
     @Published public var status = "Démarrage…"
 
@@ -71,16 +72,17 @@ public final class Sampler: NSObject, ObservableObject, @preconcurrency CLLocati
         let r = m.attitude.rotationMatrix
         let bearing = CompassMath.rearBearing(m31: r.m31, m32: r.m32, m33: r.m33)
         let elev = CompassMath.elevation(gravityZ: m.gravity.z)
+        let rate = sqrt(m.rotationRate.x * m.rotationRate.x
+                        + m.rotationRate.y * m.rotationRate.y
+                        + m.rotationRate.z * m.rotationRate.z)
         liveBearing = bearing
         liveElevation = elev
+        liveRotation = rate
         liveAccuracy = heading?.headingAccuracy
         guard recording else { return }
         let now = ProcessInfo.processInfo.systemUptime
         let t = now - trialStart
         if let last = buffer.last, t - last.t < minInterval { return }
-        let rate = sqrt(m.rotationRate.x * m.rotationRate.x
-                        + m.rotationRate.y * m.rotationRate.y
-                        + m.rotationRate.z * m.rotationRate.z)
         buffer.append(Sample(
             t: t,
             unix: Date().timeIntervalSince1970,

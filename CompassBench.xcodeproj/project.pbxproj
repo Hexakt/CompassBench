@@ -8,6 +8,10 @@
 		BEBFE69584D368C7783C44D6 = {isa = PBXBuildFile; fileRef = 07B8C6737B779D727C63DF05; };
 		9096B5F95F76C238EBCBD028 = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "App/BenchView.swift"; sourceTree = "<group>"; };
 		4AAE35935F3BF1CE9210E742 = {isa = PBXBuildFile; fileRef = 9096B5F95F76C238EBCBD028; };
+		515A36DF3BF46A393A6D6C30 = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "App/CameraPreview.swift"; sourceTree = "<group>"; };
+		E8CF2ED6E28E83D407817ED0 = {isa = PBXBuildFile; fileRef = 515A36DF3BF46A393A6D6C30; };
+		7890C1566D12B3A6CC8A3C1B = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "App/CameraService.swift"; sourceTree = "<group>"; };
+		1EFFB995A13A0CE8ADBBED78 = {isa = PBXBuildFile; fileRef = 7890C1566D12B3A6CC8A3C1B; };
 		949E2B191FD738C1886B532C = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "App/Sampler.swift"; sourceTree = "<group>"; };
 		69EF5399C7E3D729320A040B = {isa = PBXBuildFile; fileRef = 949E2B191FD738C1886B532C; };
 		97635BB6AF597EF0D4285A2E = {isa = PBXFileReference; lastKnownFileType = "sourcecode.swift"; path = "Core/CompassMath.swift"; sourceTree = "<group>"; };
@@ -18,10 +22,10 @@
 		0261DD240F8E386745D469BF = {isa = PBXBuildFile; fileRef = 431F4F53F23E58F7A160B57E; };
 		8873151C067A966D8A2B0623 = {isa = PBXFileReference; lastKnownFileType = "text.plist.xml"; path = "Info.plist"; sourceTree = "<group>"; };
 		A8792157CB4F27FB949C035F = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CompassBench.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		5652941471EEF5B25819CDC3 = {isa = PBXGroup; children = (07B8C6737B779D727C63DF05,9096B5F95F76C238EBCBD028,949E2B191FD738C1886B532C,97635BB6AF597EF0D4285A2E,C73E867593D06090AB8BA5DD,431F4F53F23E58F7A160B57E,8873151C067A966D8A2B0623); path = CompassBench; sourceTree = "<group>"; };
+		5652941471EEF5B25819CDC3 = {isa = PBXGroup; children = (07B8C6737B779D727C63DF05,9096B5F95F76C238EBCBD028,515A36DF3BF46A393A6D6C30,7890C1566D12B3A6CC8A3C1B,949E2B191FD738C1886B532C,97635BB6AF597EF0D4285A2E,C73E867593D06090AB8BA5DD,431F4F53F23E58F7A160B57E,8873151C067A966D8A2B0623); path = CompassBench; sourceTree = "<group>"; };
 		0A3E27B8CA818264D75C8D81 = {isa = PBXGroup; children = (A8792157CB4F27FB949C035F); name = Products; sourceTree = "<group>"; };
 		0035FE99EA2940F7FA633A58 = {isa = PBXGroup; children = (5652941471EEF5B25819CDC3,0A3E27B8CA818264D75C8D81); sourceTree = "<group>"; };
-		878A52FC5FF6A57D50B7B870 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (BEBFE69584D368C7783C44D6,4AAE35935F3BF1CE9210E742,69EF5399C7E3D729320A040B,93226D8DD8E7A31202D498F8,8BD5649CA950A097745E0DB7,0261DD240F8E386745D469BF); runOnlyForDeploymentPostprocessing = 0; };
+		878A52FC5FF6A57D50B7B870 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (BEBFE69584D368C7783C44D6,4AAE35935F3BF1CE9210E742,E8CF2ED6E28E83D407817ED0,1EFFB995A13A0CE8ADBBED78,69EF5399C7E3D729320A040B,93226D8DD8E7A31202D498F8,8BD5649CA950A097745E0DB7,0261DD240F8E386745D469BF); runOnlyForDeploymentPostprocessing = 0; };
 		41D311A605520FC7B8B9A980 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		E2AA269EB967A8853A258BFA = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		73EBF6644258C120893E685D = {isa = XCBuildConfiguration; buildSettings = {SDKROOT = "iphoneos";IPHONEOS_DEPLOYMENT_TARGET = "17.0";SWIFT_VERSION = "5.0";CLANG_ENABLE_MODULES = "YES";SWIFT_OPTIMIZATION_LEVEL = "-Onone";DEBUG_INFORMATION_FORMAT = "dwarf";SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG";}; name = Debug; };

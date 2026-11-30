@@ -34,9 +34,10 @@ public struct Trial: Codable, Sendable {
     public let midUnix: Double?           // horodatage médian, pour le solaire
     public let note: String
     public var samples: [Sample]
+    public var zoom: Double?              // zoom de visée (1× à 5×)
 
     enum CodingKeys: String, CodingKey {
         case gesture = "method", index, targetKind, observer, target,
-             referenceAzimuth, startedAt, midUnix, note, samples
+             referenceAzimuth, startedAt, midUnix, note, samples, zoom
     }
 }

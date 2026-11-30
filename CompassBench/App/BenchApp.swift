@@ -19,9 +19,11 @@ final class BenchModel: ObservableObject {
     @Published var note = ""
     @Published var countdown: Int?
     @Published var running = false
+    @Published var progress = 0.0          // avancement de l'essai en cours, 0...1
     @Published var message = ""
 
     let sampler = Sampler()
+    let camera = CameraService()
 
     private var fileURL: URL {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -32,10 +34,36 @@ final class BenchModel: ObservableObject {
 
     var current: (Gesture, Int)? { position < plan.count ? plan[position] : nil }
 
+    /// Résumé de la cible, affiché sur l'écran de visée.
+    var targetSummary: String {
+        switch targetKind {
+        case .landmark:
+            if let lat = parse(targetLatText), let lon = parse(targetLonText) {
+                return String(format: "Cible : point %.5f, %.5f", lat, lon)
+            }
+            return "Cible : point à renseigner (⚙︎)"
+        case .sun:
+            return "Cible : soleil"
+        case .manual:
+            if let az = parse(manualAzimuthText) { return String(format: "Cible : azimut %.1f°", az) }
+            return "Cible : azimut à renseigner (⚙︎)"
+        }
+    }
+
+    var targetReady: Bool {
+        switch targetKind {
+        case .landmark: return parse(targetLatText) != nil && parse(targetLonText) != nil
+        case .sun: return true
+        case .manual: return parse(manualAzimuthText) != nil
+        }
+    }
+
     func runTrial() {
         guard let next = current, !running else { return }
+        guard targetReady else { message = "Renseignez d'abord la cible (⚙︎)."; return }
         let (gesture, index) = next
         running = true
+        progress = 0
         message = ""
         Task {
             for n in stride(from: 3, through: 1, by: -1) {
@@ -45,7 +73,11 @@ final class BenchModel: ObservableObject {
             countdown = nil
             sampler.beginTrial()
             let started = Date()
-            try? await Task.sleep(nanoseconds: UInt64(gesture.duration * 1_000_000_000))
+            let steps = Int(gesture.duration * 10)
+            for step in 1...steps {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                progress = Double(step) / Double(steps)
+            }
             let samples = sampler.endTrial()
             let loc = sampler.location
             let observer = loc.map { GeoPoint(lat: $0.coordinate.latitude, lon: $0.coordinate.longitude,
@@ -54,13 +86,14 @@ final class BenchModel: ObservableObject {
             let trial = Trial(
                 gesture: gesture.rawValue, index: index, targetKind: targetKind.rawValue,
                 observer: observer, target: targetPoint(), referenceAzimuth: manualAzimuth(),
-                startedAt: started, midUnix: mid, note: note, samples: samples)
+                startedAt: started, midUnix: mid, note: note, samples: samples, zoom: camera.zoom)
             trials.append(trial)
             save()
             position += 1
             note = ""
             running = false
-            message = "Essai enregistré : \(samples.count) échantillons."
+            progress = 0
+            message = "Essai enregistré (\(samples.count) mesures)."
         }
     }
 
