@@ -1,61 +1,116 @@
 import Foundation
 
-/// Gestuelles testées avant la visée. On mesure laquelle fait le plus baisser
-/// l'erreur réelle, pas seulement l'accuracy affichée.
-public enum Gesture: String, CaseIterable, Codable, Identifiable, Sendable {
-    case fixed1 = "M0"          // visée fixe 1 s (référence actuelle de l'app)
-    case fixed3 = "M1"          // visée fixe 3 s
-    case downThenFixed = "M2"   // viser le sol 3 s puis fixe
-    case circlesVertical = "M3a"
-    case circlesHorizontal = "M3b"
-    case circlesDiagonal = "M3c"
-    case figure8 = "M4"         // huit lent (calibration magnétomètre)
-    case fastCircles = "M5"     // cercles rapides (témoin négatif attendu)
-
-    public var id: String { rawValue }
+/// Un mouvement élémentaire, joué pendant une durée fixe à l'intérieur d'un essai.
+public enum Motion: String, Codable, Sendable {
+    case start        // position de départ commune, identique pour tous les essais
+    case ground       // caméra vers le sol, téléphone à plat
+    case slowCircles  // petits cercles lents, téléphone vertical, en suivant le point
+    case fastCircles  // mêmes cercles, rapides (témoin négatif attendu)
+    case figure8      // huit lent dans l'air
+    case aim          // visée immobile sur la cible : la fenêtre analysée
 
     public var title: String {
         switch self {
-        case .fixed1: return "Visée fixe 1 s"
-        case .fixed3: return "Visée fixe 3 s"
-        case .downThenFixed: return "Sol 3 s, puis fixe"
-        case .circlesVertical: return "Cercles haut-bas, puis fixe"
-        case .circlesHorizontal: return "Cercles gauche-droite, puis fixe"
-        case .circlesDiagonal: return "Cercles diagonale, puis fixe"
-        case .figure8: return "Huit lent, puis fixe"
-        case .fastCircles: return "Cercles rapides, puis fixe"
+        case .start: return "Position de départ"
+        case .ground: return "Caméra vers le sol"
+        case .slowCircles: return "Cercles lents"
+        case .fastCircles: return "Cercles rapides"
+        case .figure8: return "Huit lent"
+        case .aim: return "Immobile sur la cible"
+        }
+    }
+
+    public var shortTitle: String {
+        switch self {
+        case .start: return "Départ"
+        case .ground: return "Sol"
+        case .slowCircles: return "Cercles"
+        case .fastCircles: return "Rapides"
+        case .figure8: return "Huit"
+        case .aim: return "Immobile"
         }
     }
 
     public var instruction: String {
         switch self {
-        case .fixed1: return "Visez la cible, téléphone immobile 1 seconde."
-        case .fixed3: return "Visez la cible, téléphone immobile 3 secondes."
-        case .downThenFixed: return "Visez le sol 3 s, revenez à la verticale, puis restez sur la cible."
-        case .circlesVertical: return "10 cercles lents haut-bas en 10 s, puis fixe sur la cible."
-        case .circlesHorizontal: return "10 cercles lents gauche-droite en 10 s, puis fixe sur la cible."
-        case .circlesDiagonal: return "10 cercles lents en diagonale en 10 s, puis fixe sur la cible."
-        case .figure8: return "Un huit lent en l'air pendant 10 s, puis fixe sur la cible."
-        case .fastCircles: return "10 cercles rapides en 4 s, puis fixe sur la cible."
+        case .start:
+            return "Bras le long du corps, écran contre la cuisse, sans bouger."
+        case .ground:
+            return "Téléphone à plat, écran vers le ciel, caméra vers le sol."
+        case .slowCircles:
+            return "Téléphone vertical vers la cible : faites de petits cercles en suivant le point (haut, droite, bas, gauche)."
+        case .fastCircles:
+            return "Même geste, mais rapide : suivez le point."
+        case .figure8:
+            return "Tracez un huit dans l'air en suivant le point, en faisant pivoter le poignet."
+        case .aim:
+            return "Posez le réticule sur la cible et ne bougez plus."
         }
     }
 
-    /// Durée totale de l'essai (s). La fenêtre de visée finale est analysée hors ligne.
-    public var duration: Double {
+    /// Période du guide animé (s par tour), nil si le mouvement n'a pas de guide.
+    public var guidePeriod: Double? {
         switch self {
-        case .fixed1: return 8
-        case .fixed3: return 10
-        case .downThenFixed: return 14
-        default: return 18
+        case .slowCircles: return 2
+        case .fastCircles: return 0.5
+        case .figure8: return 4
+        default: return nil
         }
     }
+
+    /// Vrai pour les phases où l'opérateur doit bouger.
+    public var isMovement: Bool { self == .ground || guidePeriod != nil }
 }
 
-/// Nature de la cible, qui détermine comment l'azimut de référence est calculé.
-public enum TargetKind: String, Codable, Sendable {
-    case landmark   // point cartographié : azimut géodésique observateur->cible
-    case sun        // soleil : azimut solaire calculé hors ligne
-    case manual     // azimut saisi à la main
+public struct Phase: Sendable {
+    public let motion: Motion
+    public let duration: Double
+    public init(_ motion: Motion, _ duration: Double) { self.motion = motion; self.duration = duration }
+}
+
+/// Gestuelles comparées. Chacune commence par la même position de départ, pour
+/// qu'un essai ne prépare pas le suivant, et finit par la même visée immobile.
+/// Les variantes redondantes (visée 1 s / 3 s, trois sens de cercles) ont été
+/// retirées : la durée de visée se compare hors ligne sur la phase immobile.
+public enum Gesture: String, CaseIterable, Codable, Identifiable, Sendable {
+    case fixed = "F"            // référence : visée directe
+    case ground = "S"           // sol, puis visée
+    case circles = "C"          // cercles lents, puis visée
+    case groundCircles = "SC"   // sol puis cercles lents : la méthode actuelle de Charles
+    case figure8 = "H"          // huit lent (calibration magnétomètre), puis visée
+    case fastCircles = "R"      // cercles rapides, puis visée (témoin négatif)
+
+    public var id: String { rawValue }
+
+    public static let startDuration = 5.0
+    public static let aimDuration = 10.0
+
+    public var title: String {
+        switch self {
+        case .fixed: return "Visée directe"
+        case .ground: return "Sol, puis visée"
+        case .circles: return "Cercles lents, puis visée"
+        case .groundCircles: return "Sol + cercles lents, puis visée"
+        case .figure8: return "Huit lent, puis visée"
+        case .fastCircles: return "Cercles rapides, puis visée"
+        }
+    }
+
+    public var phases: [Phase] {
+        let start = Phase(.start, Self.startDuration)
+        let aim = Phase(.aim, Self.aimDuration)
+        switch self {
+        case .fixed: return [start, aim]
+        case .ground: return [start, Phase(.ground, 3), aim]
+        case .circles: return [start, Phase(.slowCircles, 12), aim]
+        case .groundCircles: return [start, Phase(.ground, 3), Phase(.slowCircles, 12), aim]
+        case .figure8: return [start, Phase(.figure8, 12), aim]
+        case .fastCircles: return [start, Phase(.fastCircles, 4), aim]
+        }
+    }
+
+    /// Durée totale, déduite des phases.
+    public var duration: Double { phases.reduce(0) { $0 + $1.duration } }
 }
 
 public enum Battery {
@@ -73,4 +128,11 @@ public enum Battery {
         }
         return items
     }
+}
+
+/// Nature de la cible, qui détermine comment l'azimut de référence est calculé.
+public enum TargetKind: String, Codable, Sendable {
+    case landmark   // point cartographié : azimut géodésique observateur->cible
+    case sun        // soleil : azimut solaire calculé hors ligne
+    case manual     // azimut saisi à la main
 }

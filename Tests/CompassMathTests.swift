@@ -55,4 +55,17 @@ final class CompassMathTests: XCTestCase {
         XCTAssertEqual(a.map { $0.0.rawValue }, b.map { $0.0.rawValue })
         XCTAssertEqual(a.count, Gesture.allCases.count * Battery.repeats)
     }
+
+    func testEveryGestureStartsFromSamePositionAndEndsStill() {
+        for g in Gesture.allCases {
+            XCTAssertEqual(g.phases.first?.motion, .start, g.rawValue)
+            XCTAssertEqual(g.phases.last?.motion, .aim, g.rawValue)
+            XCTAssertEqual(g.duration, g.phases.reduce(0) { $0 + $1.duration }, accuracy: 1e-9)
+        }
+    }
+
+    func testBatteryHasNoDuplicateGestures() {
+        XCTAssertEqual(Set(Gesture.allCases.map { $0.phases.map(\.motion.rawValue).joined(separator: ">") }).count,
+                       Gesture.allCases.count)
+    }
 }

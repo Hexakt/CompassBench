@@ -25,7 +25,7 @@ pas les tests à chaque idée.
    instantané, moyenner, pondérer, filtrer. Il agit sur le bruit, pas sur le biais.
 
 On les teste séparément. Une même gestuelle est rejouée hors ligne avec chaque
-estimateur, donc 40 essais suffisent à classer 8 gestuelles × 5 estimateurs.
+estimateur, donc 30 essais suffisent à classer 6 gestuelles × 5 estimateurs.
 
 ## Ce qui est « plus intelligent » que la v1
 
@@ -59,10 +59,33 @@ estimateur, donc 40 essais suffisent à classer 8 gestuelles × 5 estimateurs.
 | E3 | Moyenne filtrée (rotation faible, champ calibré, accuracy basse) |
 | E4 | Meilleur échantillon de la fenêtre |
 
-## Les gestuelles comparées
+## Les gestuelles comparées (v0.3)
 
-M0 fixe 1 s · M1 fixe 3 s · M2 sol 3 s puis fixe · M3a/b/c cercles (3 sens) ·
-M4 huit lent · M5 cercles rapides (témoin négatif attendu).
+Chaque essai est découpé en phases chronométrées, annoncées par un bip et une
+vibration, et affichées sur une barre d'avancement segmentée :
+
+1. **Départ** (5 s) : bras le long du corps, écran contre la cuisse. Même position
+   pour tous les essais, pour que l'essai précédent ne prépare pas le suivant.
+2. **Mouvement** (selon la gestuelle), guidé par un point animé à suivre.
+3. **Immobile** (10 s) : réticule sur la cible. Seule cette phase est analysée.
+
+| Code | Gestuelle | Mouvement |
+|------|-----------|-----------|
+| F  | Visée directe | aucun |
+| S  | Sol | caméra vers le sol 3 s |
+| C  | Cercles lents | 12 s, un tour toutes les 2 s |
+| SC | Sol + cercles lents (méthode actuelle) | sol 3 s, puis cercles 12 s |
+| H  | Huit lent | 12 s, un huit toutes les 4 s |
+| R  | Cercles rapides (témoin négatif) | 4 s, deux tours par seconde |
+
+6 gestuelles × 5 essais = 30 essais, environ 15 minutes. Les anciennes variantes
+« fixe 1 s / fixe 3 s » sont remplacées par l'analyse de la durée de visée utile
+sur la phase immobile (fenêtres de 1 à 8 s). Les trois sens de cercles sont
+fusionnés en un seul geste guidé.
+
+À noter : la calibration du magnétomètre faite par iOS persiste d'un essai à
+l'autre, l'app ne peut pas la remettre à zéro. L'ordre mélangé des essais répartit
+cet effet entre toutes les gestuelles.
 
 ## Déroulé pour vous
 
@@ -70,7 +93,7 @@ M4 huit lent · M5 cercles rapides (témoin négatif attendu).
 2. Pour un point : relever ses coordonnées sur une carte, les saisir dans l'app.
    Votre position et l'heure sont enregistrées seules.
 3. Suivre la consigne affichée, lancer l'essai (compte à rebours, puis durée fixe).
-4. Répéter : 8 gestuelles × 5 essais ≈ 40 essais, ~25 min. L'ordre est mélangé
+4. Répéter : 6 gestuelles × 5 essais = 30 essais, ~15 min. L'ordre est mélangé
    mais reproductible, pour que la fatigue ne pénalise pas toujours la même méthode.
 5. Exporter le JSON, me l'envoyer.
 
