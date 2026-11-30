@@ -7,14 +7,22 @@ struct CompassBenchApp: App {
     var body: some Scene { WindowGroup { BenchView() } }
 }
 
+/// Point de référence visé à chaque essai, fourni par Charles le 30/11/2026
+/// (42°40'52.61"N 2°54'17.13"E).
+enum ReferencePoint {
+    static let name = "Château d'eau"
+    static let lat = 42.681281
+    static let lon = 2.904758
+}
+
 @MainActor
 final class BenchModel: ObservableObject {
     @Published var plan = Battery.plan()
     @Published var position = 0
     @Published var trials: [Trial] = []
     @Published var targetKind: TargetKind = .landmark
-    @Published var targetLatText = ""
-    @Published var targetLonText = ""
+    @Published var targetLatText = String(ReferencePoint.lat)
+    @Published var targetLonText = String(ReferencePoint.lon)
     @Published var manualAzimuthText = ""
     @Published var note = ""
     @Published var countdown: Int?
@@ -38,6 +46,7 @@ final class BenchModel: ObservableObject {
     var targetSummary: String {
         switch targetKind {
         case .landmark:
+            if isReferencePoint { return "Cible : \(ReferencePoint.name)" }
             if let lat = parse(targetLatText), let lon = parse(targetLonText) {
                 return String(format: "Cible : point %.5f, %.5f", lat, lon)
             }
@@ -48,6 +57,24 @@ final class BenchModel: ObservableObject {
             if let az = parse(manualAzimuthText) { return String(format: "Cible : azimut %.1f°", az) }
             return "Cible : azimut à renseigner (⚙︎)"
         }
+    }
+
+    /// Vrai si la cible saisie est le point de référence intégré.
+    var isReferencePoint: Bool {
+        guard targetKind == .landmark, let lat = parse(targetLatText), let lon = parse(targetLonText) else { return false }
+        return abs(lat - ReferencePoint.lat) < 1e-6 && abs(lon - ReferencePoint.lon) < 1e-6
+    }
+
+    /// Coordonnées de la cible cartographiée, pour afficher la distance en direct.
+    var landmarkCoordinates: (lat: Double, lon: Double)? {
+        guard targetKind == .landmark, let lat = parse(targetLatText), let lon = parse(targetLonText) else { return nil }
+        return (lat, lon)
+    }
+
+    func useReferencePoint() {
+        targetKind = .landmark
+        targetLatText = String(ReferencePoint.lat)
+        targetLonText = String(ReferencePoint.lon)
     }
 
     var targetReady: Bool {
@@ -86,7 +113,8 @@ final class BenchModel: ObservableObject {
             let trial = Trial(
                 gesture: gesture.rawValue, index: index, targetKind: targetKind.rawValue,
                 observer: observer, target: targetPoint(), referenceAzimuth: manualAzimuth(),
-                startedAt: started, midUnix: mid, note: note, samples: samples, zoom: camera.zoom)
+                startedAt: started, midUnix: mid, note: note, samples: samples, zoom: camera.zoom,
+                targetName: isReferencePoint ? ReferencePoint.name : nil)
             trials.append(trial)
             save()
             position += 1

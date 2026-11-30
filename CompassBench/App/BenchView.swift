@@ -1,4 +1,5 @@
 #if canImport(SwiftUI) && canImport(UIKit)
+import CoreLocation
 import SwiftUI
 import UIKit
 
@@ -57,12 +58,36 @@ private struct TopPanel: View {
             } else {
                 Text("Batterie terminée. Exportez les données (⚙︎).").font(.subheadline.bold())
             }
-            Text(model.targetSummary).font(.caption).foregroundStyle(.secondary)
+            HStack(spacing: 6) {
+                Text(model.targetSummary)
+                if let c = model.landmarkCoordinates {
+                    DistanceLabel(sampler: model.sampler, lat: c.lat, lon: c.lon)
+                }
+            }
+            .font(.caption).foregroundStyle(.secondary)
             LiveStrip(sampler: model.sampler)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+    }
+}
+
+/// Distance en direct jusqu'à la cible cartographiée. Au-delà de 300 m, l'erreur GPS
+/// de quelques mètres n'influence presque pas l'azimut de référence.
+private struct DistanceLabel: View {
+    @ObservedObject var sampler: Sampler
+    let lat: Double
+    let lon: Double
+
+    var body: some View {
+        if let here = sampler.location {
+            let d = here.distance(from: CLLocation(latitude: lat, longitude: lon))
+            Text(d >= 1000 ? String(format: "· %.2f km", d / 1000) : String(format: "· %.0f m", d))
+                .foregroundStyle(d < 300 ? Color.orange : Color.secondary)
+        } else {
+            Text("· distance : GPS en attente")
+        }
     }
 }
 
@@ -190,6 +215,8 @@ private struct SettingsSheet: View {
                     }
                     switch model.targetKind {
                     case .landmark:
+                        Button("Utiliser le \(ReferencePoint.name) (référence)") { model.useReferencePoint() }
+                            .disabled(model.isReferencePoint)
                         TextField("Latitude de la cible", text: $model.targetLatText)
                             .keyboardType(.numbersAndPunctuation)
                         TextField("Longitude de la cible", text: $model.targetLonText)
